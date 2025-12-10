@@ -1,0 +1,19 @@
+src
+    pages
+    utils
+        apiutils
+        fileutils
+        wrapperutils
+        tokenutils
+    specs
+        smoke
+        regression
+        api
+    configs
+        local.properties
+        ci.staging.properties
+        ci.prod.properties
+    fixtures
+        global
+    reports
+    logs

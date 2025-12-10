@@ -1,0 +1,79 @@
+name: Playwright Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: 'Number of shards to split the test run'
+        required: false
+        default: '2'
+
+env:
+  NODE_VERSION: '20.x'
+  # Order of precedence: manual input (workflow_dispatch) > repo variable > default
+  SHARD_TOTAL: ${{ github.event.inputs.shards || vars.PW_SHARD_TOTAL || 2 }}
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Use a generous upper bound; jobs above SHARD_TOTAL will skip.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
+
+      - name: Run Playwright shard ${{ matrix.shard }} of ${{ env.SHARD_TOTAL }}
+        if: ${{ matrix.shard <= fromJSON(env.SHARD_TOTAL) }}
+        env:
+          ENV: local
+        run: npx playwright test --config=playwright.config.ts --project=chromium --shard=${{ matrix.shard }}/${{ env.SHARD_TOTAL }}
+
+      - name: Skip shard above configured total
+        if: ${{ matrix.shard > fromJSON(env.SHARD_TOTAL) }}
+        run: echo "Skipping shard ${{ matrix.shard }} because SHARD_TOTAL=${{ env.SHARD_TOTAL }}"
+name: Playwright Tests
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+jobs:
+  test:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+    - name: Install dependencies
+      run: npm ci
+    - name: Install Playwright Browsers
+      run: npx playwright install --with-deps
+    - name: Run Playwright tests
+      run: npx playwright test
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: playwright-report
+        path: playwright-report/
+        retention-days: 30
